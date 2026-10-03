@@ -7,6 +7,8 @@ elements_listunspent() {
   trace "Entering elements_listunspent()..."
 
   local request=${1}
+  local wallet=$(echo "${request}" | jq -r ".wallet // empty")
+  trace "[elements_listunspent] wallet=${wallet}"
   local minconf=$(echo "${request}" | jq -r ".minconf // 0")
   trace "[elements_listunspent] minconf=${minconf}"
   local maxconf=$(echo "${request}" | jq -r ".maxconf // null")
@@ -26,7 +28,7 @@ elements_listunspent() {
   local data='{"method":"listunspent","params":['${minconf}','${maxconf}','${addresses}',false,{"minimumAmount":'${minamount}',"maximumAmount":'${maxamount}',"maximumCount":'${maxcount}',"asset":"'"${asset}"'"}]}'
 
   local response
-  response=$(send_to_elements_spender_node "${data}")
+  response=$(send_to_elements_spender_node "${data}" "${wallet}")
 
   local returncode=$?
   trace_rc ${returncode}
@@ -53,6 +55,8 @@ elements_spend() {
 
   local data
   local request=${1}
+  local wallet=$(echo "${request}" | jq -r ".wallet // empty")
+  trace "[elements_spend] wallet=${wallet}"
   local address=$(echo "${request}" | jq -r ".address")
   trace "[elements_spend] address=${address}"
   local assetid=$(echo "${request}" | jq -r ".assetId")
@@ -72,9 +76,9 @@ elements_spend() {
   local returncode
 
   if [ "${assetid}" = "null" ]; then
-    response=$(send_to_elements_spender_node "{\"method\":\"sendtoaddress\",\"params\":[\"${address}\",${amount},\"\",\"\",${subtractfeefromamount},${replaceable},${conf_target}]}")
+    response=$(send_to_elements_spender_node "{\"method\":\"sendtoaddress\",\"params\":[\"${address}\",${amount},\"\",\"\",${subtractfeefromamount},${replaceable},${conf_target}]}" "${wallet}")
   else
-    response=$(send_to_elements_spender_node "{\"method\":\"sendtoaddress\",\"params\":[\"${address}\",${amount},\"\",\"\",${subtractfeefromamount},${replaceable},${conf_target},\"UNSET\",null,\"${assetid}\"]}")
+    response=$(send_to_elements_spender_node "{\"method\":\"sendtoaddress\",\"params\":[\"${address}\",${amount},\"\",\"\",${subtractfeefromamount},${replaceable},${conf_target},\"UNSET\",null,\"${assetid}\"]}" "${wallet}")
   fi
 
   returncode=$?
@@ -86,7 +90,7 @@ elements_spend() {
     trace "[elements_spend] txid=${txid}"
 
     # Let's get transaction details on the spending wallet so that we have fee information
-    tx_details=$(elements_get_transaction "${txid}" "spender")
+    tx_details=$(elements_get_transaction "${txid}" "spender" "${wallet}")
     tx_raw_details=$(elements_get_rawtransaction "${txid}" | tr -d '\n')
 
     # Amounts and fees are negative when spending so we absolute those fields
@@ -100,7 +104,7 @@ elements_spend() {
     local fees=$(echo "${tx_details}" | jq '.result.details[0].fee | fabs' | awk '{ printf "%.8f", $0 }')
 
     # We need to get the corresponding unblinded address to work around the elements gettransaction bug with blinded addresses
-    local unblinded_address=$(elements_getaddressinfo "${address}" true | jq -r ".result.unconfidential")
+    local unblinded_address=$(elements_getaddressinfo "${address}" true "${wallet}" | jq -r ".result.unconfidential")
     trace "[elements_spend] unblinded_address=${unblinded_address}"
 
     ########################################################################################################
@@ -154,6 +158,8 @@ elements_sendmany() {
 
   local data
   local request=${1}
+  local wallet=$(echo "${request}" | jq -r ".wallet // empty")
+  trace "[elements_sendmany] wallet=${wallet}"
   local amounts=$(echo "${request}" | jq -r ".amounts")
   trace "[elements_sendmany] amounts=${amounts}"
   local conf_target=$(echo "${request}" | jq ".confTarget")
@@ -168,7 +174,7 @@ elements_sendmany() {
   local tx_details
   local tx_raw_details
 
-  response=$(send_to_elements_spender_node "{\"method\":\"sendmany\",\"params\":[\"\", ${amounts},6,\"\",[],${replaceable},${conf_target},\"unset\",${output_assets},true,${fee_rate}]}")
+  response=$(send_to_elements_spender_node "{\"method\":\"sendmany\",\"params\":[\"\", ${amounts},6,\"\",[],${replaceable},${conf_target},\"unset\",${output_assets},true,${fee_rate}]}" "${wallet}")
   local returncode=$?
   trace_rc ${returncode}
   trace "[elements_sendmany] response=${response}"
@@ -178,7 +184,7 @@ elements_sendmany() {
     trace "[elements_sendmany] txid=${txid}"
 
     # Let's get transaction details on the spending wallet so that we have fee information
-    tx_details=$(elements_get_transaction "${txid}" "spender")
+    tx_details=$(elements_get_transaction "${txid}" "spender" "${wallet}")
     tx_raw_details=$(elements_get_rawtransaction "${txid}" | tr -d '\n')
 
     # Amounts and fees are negative when spending so we absolute those fields
@@ -244,6 +250,8 @@ elements_bumpfee() {
   trace "Entering elements_bumpfee()..."
 
   local request=${1}
+  local wallet=$(echo "${request}" | jq -r ".wallet // empty")
+  trace "[elements_bumpfee] wallet=${wallet}"
   local txid=$(echo "${request}" | jq -r ".txid")
   trace "[elements_bumpfee] txid=${txid}"
 
@@ -256,11 +264,11 @@ elements_bumpfee() {
   if [ "$?" -ne "0" ]; then
     # confTarget tag null, so there's no confTarget
     trace "[elements_bumpfee] confTarget="
-    response=$(send_to_elements_spender_node "{\"method\":\"bumpfee\",\"params\":[\"${txid}\"]}")
+    response=$(send_to_elements_spender_node "{\"method\":\"bumpfee\",\"params\":[\"${txid}\"]}" "${wallet}")
     returncode=$?
   else
     trace "[elements_bumpfee] confTarget=${confTarget}"
-    response=$(send_to_elements_spender_node "{\"method\":\"bumpfee\",\"params\":[\"${txid}\",{\"confTarget\":${confTarget}}]}")
+    response=$(send_to_elements_spender_node "{\"method\":\"bumpfee\",\"params\":[\"${txid}\",{\"confTarget\":${confTarget}}]}" "${wallet}")
     returncode=$?
   fi
 
@@ -308,9 +316,12 @@ elements_get_txns_spending() {
 elements_getbalance() {
   trace "Entering elements_getbalance()..."
 
+  local wallet=${1}
+  trace "[elements_getbalance] wallet=${wallet}"
+
   local response
   local data='{"method":"getbalance"}'
-  response=$(send_to_elements_spender_node "${data}")
+  response=$(send_to_elements_spender_node "${data}" "${wallet}")
   local returncode=$?
   trace_rc ${returncode}
   trace "[elements_getbalance] response=${response}"
@@ -334,9 +345,12 @@ elements_getbalance() {
 elements_getbalances() {
   trace "Entering elements_getbalances()..."
 
+  local wallet=${1}
+  trace "[elements_getbalances] wallet=${wallet}"
+
   local response
   local data='{"method":"getbalances"}'
-  response=$(send_to_elements_spender_node "${data}")
+  response=$(send_to_elements_spender_node "${data}" "${wallet}")
   local returncode=$?
   trace_rc ${returncode}
   trace "[elements_getbalances] response=${response}"
@@ -417,6 +431,9 @@ elements_getnewaddress() {
   local label=${2}
   trace "[elements_getnewaddress] label=${label}"
 
+  local wallet=${3}
+  trace "[elements_getnewaddress] wallet=${wallet}"
+
   local response
   local jqop
   local addedfieldstoresponse
@@ -438,7 +455,7 @@ elements_getnewaddress() {
   fi
   trace "[elements_getnewaddress] data=${data}"
 
-  response=$(send_to_elements_spender_node "${data}")
+  response=$(send_to_elements_spender_node "${data}" "${wallet}")
   local returncode=$?
   trace_rc ${returncode}
   trace "[elements_getnewaddress] response=${response}"
@@ -467,13 +484,15 @@ elements_lockunspent() {
   trace "Entering elements_lockunspent()..."
 
   local request=${1}
+  local wallet=$(echo "${request}" | jq -r ".wallet // empty")
+  trace "[elements_lockunspent] wallet=${wallet}"
   local unlock=$(echo "${request}" | jq -r ".unlock // false")
   local utxos=$(echo "${request}" | jq -r ".utxos")
   local persistent=$(echo "${request}" | jq -r ".persistent // false")
   local data='{"method":"lockunspent","params":['${unlock}','${utxos}','${persistent}']}'
 
   local response
-  response=$(send_to_elements_spender_node "${data}")
+  response=$(send_to_elements_spender_node "${data}" "${wallet}")
   local returncode=$?
 
   trace_rc ${returncode}
@@ -503,10 +522,13 @@ elements_lockunspent() {
 elements_listlockunspent() {
   trace "Entering elements_listlockunspent()..."
 
+  local wallet=${1}
+  trace "[elements_listlockunspent] wallet=${wallet}"
+
   local data='{"method":"listlockunspent"}'
 
   local response
-  response=$(send_to_elements_spender_node "${data}")
+  response=$(send_to_elements_spender_node "${data}" "${wallet}")
 
   local returncode=$?
   trace_rc ${returncode}
@@ -553,8 +575,11 @@ elements_create_wallet() {
 elements_getwalletinfo() {
   trace "Entering elements_getwalletinfo()..."
 
+  local wallet=${1}
+  trace "[elements_getwalletinfo] wallet=${wallet}"
+
   local data='{"method":"getwalletinfo"}'
-  send_to_elements_spender_node "${data}" | jq ".result"
+  send_to_elements_spender_node "${data}" "${wallet}" | jq ".result"
   return $?
 }
 
@@ -562,6 +587,8 @@ elements_createrawtransaction() {
   trace "Entering elements_createrawtransaction()..."
 
   local request=${1}
+  local wallet=$(echo "${request}" | jq -r ".wallet // empty")
+  trace "[elements_createrawtransaction] wallet=${wallet}"
   local inputs=$(echo "${request}" | jq -r ".inputs")
   trace "[elements_createrawtransaction] inputs=${inputs}"
   local outputs=$(echo "${request}" | jq -r ".outputs")
@@ -574,7 +601,7 @@ elements_createrawtransaction() {
 
   local data='{"method":"createrawtransaction","params":['${inputs}','${outputs}','${locktime}','${replaceable}']}'
 
-  response=$(send_to_elements_spender_node "${data}")
+  response=$(send_to_elements_spender_node "${data}" "${wallet}")
 
   local returncode=$?
   trace_rc ${returncode}
@@ -605,6 +632,8 @@ elements_decoderawtransaction() {
   trace "Entering elements_decoderawtransaction()..."
 
   local request=${1}
+  local wallet=$(echo "${request}" | jq -r ".wallet // empty")
+  trace "[elements_decoderawtransaction] wallet=${wallet}"
   local rawtx=$(echo "${request}" | jq -r ".hex")
   trace "[elements_decoderawtransaction] rawtx=${rawtx}"
 
@@ -612,7 +641,7 @@ elements_decoderawtransaction() {
 
   local data='{"method":"decoderawtransaction","params":["'${rawtx}'"]}'
 
-  response=$(send_to_elements_spender_node "${data}")
+  response=$(send_to_elements_spender_node "${data}" "${wallet}")
 
   local returncode=$?
   trace_rc ${returncode}
@@ -643,6 +672,8 @@ elements_fundrawtransaction() {
   trace "Entering elements_fundrawtransaction()..."
 
   local request=${1}
+  local wallet=$(echo "${request}" | jq -r ".wallet // empty")
+  trace "[elements_fundrawtransaction] wallet=${wallet}"
   local rawtx=$(echo "${request}" | jq -r ".hex")
   trace "[elements_fundrawtransaction] rawtx=${rawtx}"
   local options=$(echo "${request}" | jq -r ".options")
@@ -652,7 +683,7 @@ elements_fundrawtransaction() {
 
   local data='{"method":"fundrawtransaction","params":["'${rawtx}'",'${options}']}'
 
-  response=$(send_to_elements_spender_node "${data}")
+  response=$(send_to_elements_spender_node "${data}" "${wallet}")
 
   local returncode=$?
   trace_rc ${returncode}
@@ -680,6 +711,8 @@ elements_blindrawtransaction() {
   trace "Entering elements__blindrawtransaction()..."
 
   local request=${1}
+  local wallet=$(echo "${request}" | jq -r ".wallet // empty")
+  trace "[elements_blindrawtransaction] wallet=${wallet}"
   local rawtx=$(echo "${request}" | jq -r ".hex")
   trace "[elements__blindrawtransaction] rawtx=${rawtx}"
 
@@ -688,7 +721,7 @@ elements_blindrawtransaction() {
   local params='{"method":"blindrawtransaction","params":["'${rawtx}'"]}'
 
   local temp_response=$(mktemp)
-  send_to_elements_spender_node "${params}" > "${temp_response}"
+  send_to_elements_spender_node "${params}" "${wallet}" > "${temp_response}"
 
   local returncode=$?
   trace_rc ${returncode}
@@ -716,6 +749,8 @@ elements_signrawtransaction() {
   trace "Entering elements_signrawtransaction()..."
 
   local request=${1}
+  local wallet=$(echo "${request}" | jq -r ".wallet // empty")
+  trace "[elements_signrawtransaction] wallet=${wallet}"
   local rawtx=$(echo "${request}" | jq -r ".hex")
   trace "[elements_signrawtransaction] rawtx=${rawtx}"
 
@@ -723,7 +758,7 @@ elements_signrawtransaction() {
 
   local data='{"method":"signrawtransactionwithwallet","params":["'${rawtx}'"]}'
 
-  response=$(send_to_elements_spender_node "${data}")
+  response=$(send_to_elements_spender_node "${data}" "${wallet}")
 
   local returncode=$?
   trace_rc ${returncode}
@@ -751,6 +786,8 @@ elements_sendrawtransaction() {
   trace "Entering elements_sendrawtransaction()..."
 
   local request=${1}
+  local wallet=$(echo "${request}" | jq -r ".wallet // empty")
+  trace "[elements_sendrawtransaction] wallet=${wallet}"
   local rawtx=$(echo "${request}" | jq -r ".hex")
   trace "[elements_sendrawtransaction] rawtx=${rawtx}"
   local maxfeerate=$(echo "${request}" | jq -r ".maxfeerate // 0.1")
@@ -760,7 +797,7 @@ elements_sendrawtransaction() {
 
   local data='{"method":"sendrawtransaction","params":["'${rawtx}'",'${maxfeerate}']}'
 
-  response=$(send_to_elements_spender_node "${data}")
+  response=$(send_to_elements_spender_node "${data}" "${wallet}")
 
   local returncode=$?
   trace_rc ${returncode}
