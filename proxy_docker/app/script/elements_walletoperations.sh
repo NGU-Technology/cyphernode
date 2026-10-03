@@ -469,7 +469,8 @@ elements_lockunspent() {
   local request=${1}
   local unlock=$(echo "${request}" | jq -r ".unlock // false")
   local utxos=$(echo "${request}" | jq -r ".utxos")
-  local data='{"method":"lockunspent","params":['${unlock}','${utxos}']}'
+  local persistent=$(echo "${request}" | jq -r ".persistent // false")
+  local data='{"method":"lockunspent","params":['${unlock}','${utxos}','${persistent}']}'
 
   local response
   response=$(send_to_elements_spender_node "${data}")
