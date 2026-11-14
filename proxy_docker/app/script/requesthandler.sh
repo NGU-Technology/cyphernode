@@ -1179,6 +1179,18 @@ main() {
           response=$(elements_get_mempool_info)
           returncode=$?
           ;;
+        elements_estimatesmartfee)
+          # POST http://192.168.111.152:8080/elements_estimatesmartfee
+          # BODY {"confTarget":1}
+          # GET http://192.168.111.152:8080/elements_estimatesmartfee (confTarget 1)
+
+          if [ "$http_method" = "POST" ]; then
+            response=$(elements_estimatesmartfee "$(echo "${line}" | jq -r '.confTarget // 1')")
+          else
+            response=$(elements_estimatesmartfee 1)
+          fi
+          returncode=$?
+          ;;
         elements_watchtxid)
           # POST http://192.168.111.152:8080/elements_watchtxid
           # BODY {"txid":"b081ca7724386f549cf0c16f71db6affeb52ff7a0d9b606fb2e5c43faffd3387","confirmedCallbackURL":"http://192.168.111.233:1111/callback1conf","xconfCallbackURL":"http://192.168.111.233:1111/callbackXconf","nbxconf":6}

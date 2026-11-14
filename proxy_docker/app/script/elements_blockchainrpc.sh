@@ -86,6 +86,26 @@ elements_get_mempool_info() {
   return $?
 }
 
+elements_estimatesmartfee() {
+  trace "Entering elements_estimatesmartfee()..."
+
+  # Blocks to target; must be a positive integer since it is interpolated into
+  # the RPC body. Defaults to 1 (next block).
+  local conf_target=${1:-1}
+  case "${conf_target}" in
+    ''|*[!0-9]*|0) echo "{\"error\":\"confTarget must be a positive integer\"}"; return 1 ;;
+  esac
+  trace "[elements_estimatesmartfee] conf_target=${conf_target}"
+
+  # The result is passed through as is: {"feerate":<L-BTC/kvB>,"blocks":n}, or
+  # {"errors":[...],"blocks":n} when the node has no estimate yet (regtest, or a
+  # quiet chain), in which case callers fall back to getmempoolinfo's
+  # mempoolminfee.
+  local data="{\"method\":\"estimatesmartfee\",\"params\":[${conf_target},\"economical\"]}"
+  send_to_elements_watcher_node "${data}" | jq ".result"
+  return $?
+}
+
 elements_get_blockhash() {
   trace "Entering elements_get_blockhash()..."
   local blockheight=${1}
