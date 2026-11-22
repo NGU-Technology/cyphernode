@@ -6,12 +6,12 @@ while [ -z "`bitcoin-cli echo`"  ]; do echo "CYPHERNODE[createWallet]: bitcoind 
 echo "CYPHERNODE[createWallet]: bitcoind is ready"
 
 walletNameNoQuote="watching01.dat"
-$BITCOIN_CLI -named createwallet wallet_name=${walletNameNoQuote} descriptors=false disable_private_keys=true \
+$BITCOIN_CLI -named createwallet wallet_name=${walletNameNoQuote} descriptors=true disable_private_keys=true \
 && echo "CYPHERNODE[createWallet]: new wallet created : [$walletNameNoQuote]" \
 || echo "CYPHERNODE[createWallet]: Wallet [$walletNameNoQuote] found"
 
 walletNameNoQuote="xpubwatching01.dat"
-$BITCOIN_CLI -named createwallet wallet_name=${walletNameNoQuote} descriptors=false disable_private_keys=true \
+$BITCOIN_CLI -named createwallet wallet_name=${walletNameNoQuote} descriptors=true disable_private_keys=true \
 && echo "CYPHERNODE[createWallet]: new wallet created : [$walletNameNoQuote]" \
 || echo "CYPHERNODE[createWallet]: Wallet [$walletNameNoQuote] found"
 
