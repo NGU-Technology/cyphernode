@@ -30,6 +30,13 @@ trace_rc()
 build_docker_images() {
   trace "Updating SatoshiPortal repos"
 
+  # The images keep the checkout's file modes, and most containers run as a
+  # non-root user. A checkout made under a strict umask (e.g. 077) is 0600, so
+  # the containers can't read their own files (EACCES on /app/index.js).
+  trace "Making the build contexts world-readable"
+  chmod -R a+rX cyphernodeconf_docker api_auth_docker tor_docker proxy_docker \
+    notifier_docker cron_docker pycoin_docker otsclient_docker paymentalist_docker
+
   trace "Creating cyphernodeconf image"
   docker build  cyphernodeconf_docker/ -t cyphernode/cyphernodeconf:$CONF_VERSION
 
