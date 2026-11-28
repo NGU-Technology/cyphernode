@@ -20,6 +20,11 @@ $ELEMENTS_CLI -named createwallet wallet_name=${walletNameNoQuote} descriptors=t
 && echo "CYPHERNODE[createWallet]: new wallet created : [$walletNameNoQuote]" \
 || echo "CYPHERNODE[createWallet]: Wallet [$walletNameNoQuote] found"
 
+walletNameNoQuote="spending02.dat"
+$ELEMENTS_CLI -named createwallet wallet_name=${walletNameNoQuote} descriptors=true disable_private_keys=false \
+&& echo "CYPHERNODE[createWallet]: new wallet created : [$walletNameNoQuote]" \
+|| echo "CYPHERNODE[createWallet]: Wallet [$walletNameNoQuote] found"
+
 <% if( net === 'regtest' ) { %>
 BLOCKS_TO_MINE=101
 

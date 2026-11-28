@@ -1,4 +1,4 @@
-FROM nginx:1.18.0-alpine
+FROM nginx:1.30.8-alpine
 
 RUN apk add --update --no-cache \
     git \

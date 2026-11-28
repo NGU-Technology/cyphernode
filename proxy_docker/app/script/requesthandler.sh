@@ -797,6 +797,20 @@ main() {
           response=$(derivepubpath_bitcoind "${line}")
           returncode=$?
           ;;
+        deriveaddresses)
+          # POST http://192.168.111.152:8080/deriveaddresses
+          # BODY {"descriptor":"phk(tpubD6NzVbkrYhZ4YR3QK2tyfMMvBghAvqtNaNK1LTyDWcRHLcMUm3ZN2cGm5BS3MhCRCeCkXQkTXXjiJgqxpqXK7PeUSp86DTTgkLpcjMtpKWk)","range":"[0,2]"}
+
+          response=$(deriveaddresses "${line}")
+          returncode=$?
+          ;;
+        getdescriptorinfo)
+          # POST http://192.168.111.152:8080/getdescriptorinfo
+          # BODY {"descriptor":"phk(tpubD6NzVbkrYhZ4YR3QK2tyfMMvBghAvqtNaNK1LTyDWcRHLcMUm3ZN2cGm5BS3MhCRCeCkXQkTXXjiJgqxpqXK7PeUSp86DTTgkLpcjMtpKWk)"}
+
+          response=$(getdescriptorinfo "${line}")
+          returncode=$?
+          ;;
         getmempoolinfo)
           # curl GET http://192.168.111.152:8080/getmempoolinfo
 
@@ -969,6 +983,30 @@ main() {
           response=$(elements_get_txns_spending "$(echo "${line}" | cut -d ' ' -f2 | cut -d '/' -f3)" "$(echo "${line}" | cut -d ' ' -f2 | cut -d '/' -f4)")
           returncode=$?
           ;;
+        elements_getbalance)
+          # curl (GET) http://192.168.111.152:8080/elements_getbalance
+          # curl (GET) http://192.168.111.152:8080/elements_getbalance/02 (spending wallet number, default wallet when omitted)
+
+          walletname=$(echo "${line}" | cut -d ' ' -f2 | cut -d '/' -f3)
+          if [ "${walletname}" = "elements_getbalance" ]; then
+            walletname=""
+          fi
+
+          response=$(elements_getbalance "${walletname}")
+          returncode=$?
+          ;;
+        elements_getbalances)
+          # curl (GET) http://192.168.111.152:8080/elements_getbalances
+          # curl (GET) http://192.168.111.152:8080/elements_getbalances/02 (spending wallet number, default wallet when omitted)
+
+          walletname=$(echo "${line}" | cut -d ' ' -f2 | cut -d '/' -f3)
+          if [ "${walletname}" = "elements_getbalances" ]; then
+            walletname=""
+          fi
+
+          response=$(elements_getbalances "${walletname}")
+          returncode=$?
+          ;;
         elements_getnewaddress)
           # curl (GET) http://192.168.111.152:8080/elements_getnewaddress
           # curl (GET) http://192.168.111.152:8080/elements_getnewaddress/bech32
@@ -978,30 +1016,47 @@ main() {
           # BODY {"addressType":"bech32","label":"myLabel"}
           # BODY {"label":"myLabel"}
           # BODY {"addressType":"p2sh-segwit"}
+          # BODY {"label":"myLabel","wallet":"02"} (spending wallet number, default wallet when omitted)
           # BODY {}
 
           # Let's make it work even for a GET request (equivalent to a POST with empty json object body)
           if [ "$http_method" = "POST" ]; then
             address_type=$(echo "${line}" | jq -er ".addressType // empty")
             label=$(echo "${line}" | jq -er ".label // empty")
+            wallet=$(echo "${line}" | jq -er ".wallet // empty")
           else
             address_type=$(echo "${line}" | cut -d ' ' -f2 | cut -d '/' -f3)
           fi
 
-          response=$(elements_getnewaddress "${address_type}" "${label}")
+          response=$(elements_getnewaddress "${address_type}" "${label}" "${wallet}")
           returncode=$?
           ;;
         elements_spend)
           # POST http://192.168.111.152:8080/elements_spend
           # BODY {"address":"AzpmavTHCTfJhUqoS28kg3aTmCzu9uqCdfkqmpCALetAoa3ERpZnHvhNzjMP3wo4XitKEMm62mjFk7B9","amount":0.00233,"assetId":"bc5ac68d102a16069c68de127773473eee0a6bc760689ce76024a3cfbfec31cf","eventMessage":"eyJ3aGF0ZXZlciI6MTIzfQo="}
+          # BODY {"address":"AzpmavTHCTfJhUqoS28kg3aTmCzu9uqCdfkqmpCALetAoa3ERpZnHvhNzjMP3wo4XitKEMm62mjFk7B9","amount":0.00233,"assetId":"bc5ac68d102a16069c68de127773473eee0a6bc760689ce76024a3cfbfec31cf","wallet":"02"} (spending wallet number, default wallet when omitted)
 
           response=$(elements_spend "${line}")
           returncode=$?
           ;;
+        elements_sendmany)
+          # POST http://192.168.111.152:8080/elements_sendmany
+          # BODY {"amounts":{"el1qqg8f8pv5yzrj4xw5rn39y6elxgvw5ff20wpxja5xvqs5klyzjh5krgdcqlaf7qgs0cw2p0uj7uwxzm7k7q9ggx0z7x73yeytd":0.00233,"el1qqtm6kyvej0m722txk2vmetggfk006xu2fx6wdkvm3dqv7hqpvv0ul6ptpsv8kp9jv96aekc4up238fsgkzexcwe9mvp36q38z":0.00233},"confTarget":6,"replaceable":true,"subtractfeefromamount":false}
+          # Optional "wallet":"02" in the body selects the spending wallet (default wallet when omitted)
+
+          response=$(elements_sendmany "${line}")
+          returncode=$?
+          ;;
         elements_getwalletinfo)
           # curl (GET) 192.168.111.152:8080/elements_getwalletinfo
+          # curl (GET) 192.168.111.152:8080/elements_getwalletinfo/02 (spending wallet number, default wallet when omitted)
 
-          response=$(elements_getwalletinfo)
+          walletname=$(echo "${line}" | cut -d ' ' -f2 | cut -d '/' -f3)
+          if [ "${walletname}" = "elements_getwalletinfo" ]; then
+            walletname=""
+          fi
+
+          response=$(elements_getwalletinfo "${walletname}")
           returncode=$?
           ;;
         elements_validateaddress)
@@ -1124,6 +1179,18 @@ main() {
           response=$(elements_get_mempool_info)
           returncode=$?
           ;;
+        elements_estimatesmartfee)
+          # POST http://192.168.111.152:8080/elements_estimatesmartfee
+          # BODY {"confTarget":1}
+          # GET http://192.168.111.152:8080/elements_estimatesmartfee (confTarget 1)
+
+          if [ "$http_method" = "POST" ]; then
+            response=$(elements_estimatesmartfee "$(echo "${line}" | jq -r '.confTarget // 1')")
+          else
+            response=$(elements_estimatesmartfee 1)
+          fi
+          returncode=$?
+          ;;
         elements_watchtxid)
           # POST http://192.168.111.152:8080/elements_watchtxid
           # BODY {"txid":"b081ca7724386f549cf0c16f71db6affeb52ff7a0d9b606fb2e5c43faffd3387","confirmedCallbackURL":"http://192.168.111.233:1111/callback1conf","xconfCallbackURL":"http://192.168.111.233:1111/callbackXconf","nbxconf":6}
@@ -1151,6 +1218,121 @@ main() {
           local watchid=$(echo "${line}" | jq ".id")
 
           response=$(elements_unwatchtxidrequest "${watchid}" "${txid}" "${confirmedCallbackURL}" "${xconfCallbackURL}")
+          returncode=$?
+          ;;
+        elements_createrawtransaction)
+          # POST http://192.168.111.152:8080/elements_createrawtransaction
+          # BODY {"inputs":[{"txid":"b081ca7724386f549cf0c16f71db6affeb52ff7a0d9b606fb2e5c43faffd3387","vout":0}],"outputs":{"2N8DcqzfkYi8CkYzvNNS5amoq3SbAcQNXKp":0.00233}}
+          # BODY {"inputs":[{"txid":"b081ca7724386f549cf0c16f71db6affeb52ff7a0d9b606fb2e5c43faffd3387","vout":0}],"outputs":{"2N8DcqzfkYi8CkYzvNNS5amoq3SbAcQNXKp":0.00233},"locktime":1234,"replaceable":true}
+          # Optional "wallet":"02" in the body selects the spending wallet (default wallet when omitted)
+
+          response=$(elements_createrawtransaction "${line}")
+          returncode=$?
+          ;;
+        elements_decoderawtransaction)
+          # POST http://192.168.111.152:8080/elements_decoderawtransaction
+          # BODY {"hex":"02000000000101b081ca7724386f549cf0c16f71db6affeb52ff7a0d9b606fb2e5c43faffd33870000000000ffffffff01a08601000000000017a914f"}
+          # Optional "wallet":"02" in the body selects the spending wallet (default wallet when omitted)
+
+          response=$(elements_decoderawtransaction "${line}")
+          returncode=$?
+          ;;
+        elements_fundrawtransaction)
+          # POST http://192.168.111.152:8080/elements_fundrawtransaction
+          # BODY {"hex":"02000000000101b081ca7724386f549cf0c16f71db6affeb52ff7a0d9b606fb2e5c43faffd33870000000000ffffffff01a08601000000000017a914f"}
+          # BODY {"hex":"02000000000101b081ca7724386f549cf0c16f71db6affeb52ff7a0d9b606fb2e5c43faffd33870000000000ffffffff01a08601000000000017a914f","options":{"changeAddress":"2N8DcqzfkYi8CkYzvNNS5amoq3SbAcQNXKp"}}
+          # Optional "wallet":"02" in the body selects the spending wallet (default wallet when omitted)
+
+          response=$(elements_fundrawtransaction "${line}")
+          returncode=$?
+          ;;
+        elements_blindrawtransaction)
+          # POST http://192.168.111.152:8080/elements_blindrawtransaction
+          # BODY {"hex":"02000000000101b081ca7724386f549cf0c16f71db6affeb52ff7a0d9b606fb2e5c43faffd33870000000000ffffffff01a08601000000000017a914f"}
+          # Optional "wallet":"02" in the body selects the spending wallet (default wallet when omitted)
+
+          local temp_response=$(mktemp)
+          elements_blindrawtransaction "${line}" > "${temp_response}"
+          returncode=$?
+
+          response=$(cat "${temp_response}")
+          rm "${temp_response}"
+          ;;
+        elements_signrawtransaction)
+          # POST http://192.168.111.152:8080/elements_signrawtransaction
+          # BODY {"hex":"02000000000101b081ca7724386f549cf0c16f71db6affeb52ff7a0d9b606fb2e5c43faffd33870000000000ffffffff01a08601000000000017a914f"}
+          # Optional "wallet":"02" in the body selects the spending wallet (default wallet when omitted)
+
+          response=$(elements_signrawtransaction "${line}")
+          returncode=$?
+          ;;
+        elements_sendrawtransaction)
+          # POST http://192.168.111.152:8080/elements_sendrawtransaction
+          # BODY {"hex":"02000000000101b081ca7724386f549cf0c16f71db6affeb52ff7a0d9b606fb2e5c43faffd33870000000000ffffffff01a08601000000000017a914f"}
+          # BODY {"hex":"02000000000101b081ca7724386f549cf0c16f71db6affeb52ff7a0d9b606fb2e5c43faffd33870000000000ffffffff01a08601000000000017a914f","maxfeerate":0.00000010}
+          # Optional "wallet":"02" in the body selects the spending wallet (default wallet when omitted)
+
+          response=$(elements_sendrawtransaction "${line}")
+          returncode=$?
+          ;;
+        elements_listunspent)
+          # All params are optional:
+          #
+          # curl (GET) http://192.168.111.152:8080/elements_listunspent
+          # curl (POST) http://192.168.111.152:8080/elements_listunspent
+          # BODY {"minconf":1,"maxconf":9999999,"addresses":["el1qq2t6xuv8jt5jdxsuzw0waeuylp29fulk8arhkmvmrygkr775mulqqeuq6d49nkggg5d6fgwkga9mudsmdlcmqme9d7fmq53tp"]}
+          # BODY {"minamount":0.0001,"maxamount":0.1,"maxcount":10}
+          # BODY {"minamount":0.0001,"maxamount":0.1,"maxcount":10,"asset":"bc5ac68d102a16069c68de127773473eee0a6bc760689ce76024a3cfbfec31cf"}
+          # BODY {"minconf":1,"wallet":"02"} (spending wallet number, default wallet when omitted)
+
+          if [ "$http_method" = "POST" ]; then
+            response=$(elements_listunspent "${line}")
+          else
+            response=$(elements_listunspent "{}")
+          fi
+
+          returncode=$?
+          ;;
+        elements_getaddressinfo)
+          # POST http://192.168.111.152:8080/elements_getaddressinfo
+          # BODY {"address": "tb1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqp3mvzv"}
+          # BODY {"address": "tb1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqp3mvzv","wallet":"02"} (spending wallet number, default wallet when omitted)
+
+          local address=$(echo "${line}" | jq -r ".address")
+          wallet=$(echo "${line}" | jq -r ".wallet // empty")
+          response=$(elements_getaddressinfo "${address}" true "${wallet}")
+          returncode=$?
+          ;;
+        elements_lockunspent)
+          # POST http://192.168.111.152:8080/elements_lockunspent
+          # BODY {"unlock":true,"utxos":[{"txid":"af867c86000da76df7ddb1054b273ca9e034e8c89d049b5b2795f9f590f67648","vout":0}]}
+          # BODY {"unlock":false,"utxos":[{"txid":"af867c86000da76df7ddb1054b273ca9e034e8c89d049b5b2795f9f590f67648","vout":0}]}
+          # BODY {"unlock":false,"utxos":[{"txid":"af867c86000da76df7ddb1054b273ca9e034e8c89d049b5b2795f9f590f67648","vout":0}],"persistent":true}
+          # BODY {"unlock":false,"utxos":[{"txid":"af867c86000da76df7ddb1054b273ca9e034e8c89d049b5b2795f9f590f67648","vout":0}],"persistent":true,"wallet":"02"} (spending wallet number, default wallet when omitted)
+
+          response=$(elements_lockunspent "${line}")
+          returncode=$?
+          ;;
+        elements_listlockunspent)
+          # curl (GET) http://192.168.111.152:8080/elements_listlockunspent
+          # curl (GET) http://192.168.111.152:8080/elements_listlockunspent/02 (spending wallet number, default wallet when omitted)
+          #
+          # or...
+          # POST http://192.168.111.152:8080/elements_listlockunspent
+          # BODY {"wallet":"02"}
+          # BODY {}
+
+          if [ "$http_method" = "POST" ]; then
+            # line is the (possibly empty) JSON body here, not the request line
+            walletname=$(echo "${line}" | jq -r ".wallet // empty" 2>/dev/null)
+          else
+            walletname=$(echo "${line}" | cut -d ' ' -f2 | cut -d '/' -f3)
+            if [ "${walletname}" = "elements_listlockunspent" ]; then
+              walletname=""
+            fi
+          fi
+
+          response=$(elements_listlockunspent "${walletname}")
           returncode=$?
           ;;
         check_bolt11_mrh)
