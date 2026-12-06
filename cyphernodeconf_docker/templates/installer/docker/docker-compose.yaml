@@ -343,6 +343,7 @@ services:
 
   broker:
     image: eclipse-mosquitto:<%= mosquitto_version %>
+    command: mosquitto -c /mosquitto-no-auth.conf
     networks:
       - cyphernodenet
       - cyphernodeappsnet

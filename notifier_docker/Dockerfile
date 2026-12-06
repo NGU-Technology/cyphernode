@@ -1,4 +1,4 @@
-FROM eclipse-mosquitto:1.6-openssl
+FROM eclipse-mosquitto:2.0.23-openssl
 
 ENV HOME /notifier
 
